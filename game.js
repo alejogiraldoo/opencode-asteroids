@@ -62,6 +62,12 @@ const RADII  = [0, 16, 30, 50];   // por tamaño 1, 2, 3
 const SPEEDS = [0, 85, 55, 32];   // velocidad base por tamaño
 const POINTS = [0, 100, 50, 20];  // puntos por tamaño
 
+// ── Power-up: Velocidad ────────────────────────────────────────────────
+const POWERUP_SPAWN = 15;  // s entre apariciones (rango +10 s)
+const POWERUP_TTL   = 8;   // s que permanece en pantalla si no se recoge
+const SPEED_BOOST   = 5;   // s de duración del efecto al recogerlo
+const SPEED_MULT    = 1.8; // multiplicador de empuje mientras dura
+
 class Asteroid {
   constructor(x, y, size = 3) {
     this.x    = x;
@@ -118,6 +124,53 @@ class Asteroid {
   }
 }
 
+// ── PowerUp: Velocidad ─────────────────────────────────────────────────────────
+class PowerUp {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    const angle = rand(0, Math.PI * 2);
+    const speed = rand(30, 60);
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.radius = 16;
+    this.ttl = POWERUP_TTL;
+    this.t = 0; // tiempo de vida, para la animación
+    this.dead = false;
+  }
+
+  update(dt) {
+    this.t += dt;
+    this.ttl -= dt;
+    this.x = wrap(this.x + this.vx * dt, W);
+    this.y = wrap(this.y + this.vy * dt, H);
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  draw() {
+    const pulse = 1 + Math.sin(this.t * 5) * 0.12;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.t * 1.5);
+    ctx.strokeStyle = '#0ff';
+    ctx.lineWidth   = 1.5;
+    ctx.lineJoin    = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -14 * pulse);
+    ctx.lineTo( 11 * pulse, 0);
+    ctx.lineTo(0,  14 * pulse);
+    ctx.lineTo(-11 * pulse, 0);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#0ff';
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('V', this.x, this.y + 4);
+  }
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -132,6 +185,7 @@ class Ship {
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
+    this.speedBoost    = 0;
     this.dead          = false;
   }
 
@@ -139,10 +193,12 @@ class Ship {
     if (this.dead) return;
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
+    if (this.speedBoost    > 0) this.speedBoost = Math.max(0, this.speedBoost - dt);
 
+    const boosted = this.speedBoost > 0;
     const ROT   = 3.5;   // rad/s
-    const THRUST = 260;  // px/s²
-    const DRAG   = 0.987;
+    const THRUST = boosted ? 260 * SPEED_MULT : 260;  // px/s²
+    const DRAG   = boosted ? 0.994 : 0.987;           // menos fricción = más inercia
 
     if (keys['ArrowLeft'])  this.angle -= ROT * dt;
     if (keys['ArrowRight']) this.angle += ROT * dt;
@@ -176,7 +232,7 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = '#fff';
+    ctx.strokeStyle = this.speedBoost > 0 ? '#0ff' : '#fff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
@@ -236,10 +292,11 @@ class Particle {
 }
 
 // ── Estado del juego ──────────────────────────────────────────────────────────
-let ship, bullets, asteroids, particles;
+let ship, bullets, asteroids, particles, powerUps;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
+let powerUpTimer;
 
 function spawnAsteroids(count) {
   const SAFE_DIST = 130;
@@ -253,11 +310,23 @@ function spawnAsteroids(count) {
   }
 }
 
+function spawnPowerUp() {
+  const SAFE_DIST = 140;
+  let x, y;
+  do {
+    x = rand(0, W);
+    y = rand(0, H);
+  } while (Math.hypot(x - ship.x, y - ship.y) < SAFE_DIST);
+  powerUps.push(new PowerUp(x, y));
+}
+
 function initGame() {
   ship          = new Ship();
   bullets   = [];
   asteroids = [];
   particles = [];
+  powerUps  = [];
+  powerUpTimer = rand(POWERUP_SPAWN, POWERUP_SPAWN + 10);
   score  = 0;
   lives  = 3;
   level  = 1;
@@ -267,8 +336,10 @@ function initGame() {
 
 function nextLevel() {
   level++;
-  bullets   = [];
-  particles = [];
+  bullets    = [];
+  particles  = [];
+  powerUps   = [];
+  powerUpTimer = rand(POWERUP_SPAWN, POWERUP_SPAWN + 10);
   ship.reset();
   spawnAsteroids(3 + level);
 }
@@ -312,13 +383,33 @@ function update(dt) {
     bullets.push(...ship.tryShoot());
   }
 
+  // Power-up: aparición periódica
+  powerUpTimer -= dt;
+  if (powerUpTimer <= 0) {
+    spawnPowerUp();
+    powerUpTimer = rand(POWERUP_SPAWN, POWERUP_SPAWN + 10);
+  }
+
   ship.update(dt);
   bullets.forEach(b => b.update(dt));
   asteroids.forEach(a => a.update(dt));
   particles.forEach(p => p.update(dt));
+  powerUps.forEach(p => p.update(dt));
 
   bullets   = bullets.filter(b => !b.dead);
   particles = particles.filter(p => !p.dead);
+  powerUps  = powerUps.filter(p => !p.dead);
+
+  // Nave vs power-up: Velocidad
+  for (const p of powerUps) {
+    if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
+      p.dead = true;
+      ship.speedBoost = SPEED_BOOST;
+      score += 50;
+      explode(p.x, p.y, 6);
+    }
+  }
+  powerUps = powerUps.filter(p => !p.dead);
 
   // Bala vs asteroide
   const newAsteroids = [];
@@ -381,6 +472,20 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
+  // Tiempo restante del efecto Velocidad
+  if (ship.speedBoost > 0) {
+    ctx.fillStyle = '#0ff';
+    ctx.font = 'bold 15px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`VELOCIDAD ${Math.ceil(ship.speedBoost)}s`, W / 2, 48);
+
+    const BAR_W = 80;
+    ctx.strokeStyle = 'rgba(0,255,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W / 2 - BAR_W / 2, 54, BAR_W, 5);
+    ctx.fillRect(W / 2 - BAR_W / 2, 54, BAR_W * (ship.speedBoost / SPEED_BOOST), 5);
+  }
+
 }
 
 function drawOverlay(title, sub) {
@@ -400,6 +505,7 @@ function draw() {
   particles.forEach(p => p.draw());
   asteroids.forEach(a => a.draw());
   bullets.forEach(b => b.draw());
+  powerUps.forEach(p => p.draw());
   ship.draw();
 
   drawHUD();
