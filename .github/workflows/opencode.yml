@@ -1,0 +1,37 @@
+---
+name: OpenCode
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+jobs:
+  opencode:
+    if: contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set Up Git Config
+        run:
+          git config --global user.email "Opencode" &&
+          git config --global user.name "Opencode"
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - name: Run OpenCode
+        uses: dceoy/opencode-action@v1.1.0
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          model: opencode/nemotron-3.5-super-vl-free
+          variant: high
+          runtime: v1
+          use-github-token: true
+      - name: List OpenCode Models
+        run: opencode models
