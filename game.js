@@ -74,6 +74,8 @@ const POWERUP_SPAWN = 15;  // s entre apariciones (rango +10 s)
 const POWERUP_TTL   = 8;   // s que permanece en pantalla si no se recoge
 const SPEED_BOOST   = 5;   // s de duración del efecto al recogerlo
 const SPEED_MULT    = 1.8; // multiplicador de empuje mientras dura
+const TRIPLE_SHOT   = 5;   // s de duración del disparo triple al recogerlo
+const TRIPLE_SPREAD = 0.21; // rad (~12°) entre la bala central y las laterales
 
 class Asteroid {
   constructor(x, y, size = 3, opts = {}) {
@@ -172,6 +174,7 @@ class PowerUp {
     this.vx = Math.cos(angle) * speed;
     this.vy = Math.sin(angle) * speed;
     this.radius = 16;
+    this.type = Math.random() < 0.5 ? 'triple' : 'speed';
     this.ttl = POWERUP_TTL;
     this.t = 0; // tiempo de vida, para la animación
     this.dead = false;
@@ -187,10 +190,11 @@ class PowerUp {
 
   draw() {
     const pulse = 1 + Math.sin(this.t * 5) * 0.12;
+    const color = this.type === 'triple' ? '#f0f' : '#0ff';
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.t * 1.5);
-    ctx.strokeStyle = '#0ff';
+    ctx.strokeStyle = color;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
     ctx.beginPath();
@@ -202,10 +206,10 @@ class PowerUp {
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = '#0ff';
+    ctx.fillStyle = color;
     ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('V', this.x, this.y + 4);
+    ctx.fillText(this.type === 'triple' ? 'T' : 'V', this.x, this.y + 4);
   }
 }
 
@@ -224,6 +228,7 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.speedBoost    = 0;
+    this.tripleShot    = 0;
     this.dead          = false;
   }
 
@@ -232,6 +237,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost = Math.max(0, this.speedBoost - dt);
+    if (this.tripleShot    > 0) this.tripleShot = Math.max(0, this.tripleShot - dt);
 
     const boosted = this.speedBoost > 0;
     const ROT   = 3.5;   // rad/s
@@ -259,6 +265,13 @@ class Ship {
     const NOSE = 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
+    if (this.tripleShot > 0) {
+      return [
+        new Bullet(ox, oy, this.angle - TRIPLE_SPREAD),
+        new Bullet(ox, oy, this.angle),
+        new Bullet(ox, oy, this.angle + TRIPLE_SPREAD),
+      ];
+    }
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -270,7 +283,7 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = this.speedBoost > 0 ? '#0ff' : '#fff';
+    ctx.strokeStyle = this.tripleShot > 0 ? '#f0f' : (this.speedBoost > 0 ? '#0ff' : '#fff');
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
@@ -472,11 +485,12 @@ function update(dt) {
   powerUps  = powerUps.filter(p => !p.dead);
   shootingStars = shootingStars.filter(a => !a.dead);
 
-  // Nave vs power-up: Velocidad
+  // Nave vs power-up: Velocidad o disparo triple
   for (const p of powerUps) {
     if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
       p.dead = true;
-      ship.speedBoost = SPEED_BOOST;
+      if (p.type === 'triple') ship.tripleShot = TRIPLE_SHOT;
+      else ship.speedBoost = SPEED_BOOST;
       score += 50;
       explode(p.x, p.y, 6);
     }
@@ -580,6 +594,21 @@ function drawHUD() {
     ctx.lineWidth = 1;
     ctx.strokeRect(W / 2 - BAR_W / 2, 54, BAR_W, 5);
     ctx.fillRect(W / 2 - BAR_W / 2, 54, BAR_W * (ship.speedBoost / SPEED_BOOST), 5);
+  }
+
+  // Tiempo restante del efecto Disparo triple (debajo del de Velocidad si coinciden)
+  if (ship.tripleShot > 0) {
+    const y = ship.speedBoost > 0 ? 70 : 48;
+    ctx.fillStyle = '#f0f';
+    ctx.font = 'bold 15px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`DISPARO TRIPLE ${Math.ceil(ship.tripleShot)}s`, W / 2, y);
+
+    const BAR_W = 80;
+    ctx.strokeStyle = 'rgba(255,0,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W / 2 - BAR_W / 2, y + 6, BAR_W, 5);
+    ctx.fillRect(W / 2 - BAR_W / 2, y + 6, BAR_W * (ship.tripleShot / TRIPLE_SHOT), 5);
   }
 
 }
