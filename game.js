@@ -43,6 +43,9 @@ const SKINS = [
   { id: 'espectral', nombre: 'ESPECTRAL', color: '#5eff8a',  fill: 'rgba(94,255,138,0.10)',
     flame: '#b6ff5e', bullet: '#5eff8a', particle: [94, 255, 138],
     verts: [[20, 0], [-11, -7], [-5, 0], [-11, 7]] },
+  { id: 'morada',    nombre: 'MORADA',   color: '#a64ca6',   fill: 'rgba(166,76,166,0.12)',
+    flame: '#ff8200', bullet: '#a64ca6', particle: [166, 76, 166], mult: 2,
+    verts: [[40, 0], [-24, -18], [-14, 0], [-24, 18]] },
 ];
 
 const SKIN_KEY = 'asteroids-skin';
@@ -581,7 +584,7 @@ function update(dt) {
       } else {
         ship.speedBoost = SPEED_BOOST;
       }
-      score += 50;
+      score += 50 * (SKINS[currentSkin].mult || 1);
       explode(p.x, p.y, 6);
     }
   }
@@ -594,7 +597,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        score += POINTS[a.size] * (SKINS[currentSkin].mult || 1);
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
       }
@@ -609,7 +612,7 @@ function update(dt) {
       if (!s.dead && !b.dead && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
-        score += STAR_POINTS;
+        score += STAR_POINTS * (SKINS[currentSkin].mult || 1);
         explode(s.x, s.y, 10);
       }
     }
