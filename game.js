@@ -43,6 +43,9 @@ const SKINS = [
   { id: 'espectral', nombre: 'ESPECTRAL', color: '#5eff8a',  fill: 'rgba(94,255,138,0.10)',
     flame: '#b6ff5e', bullet: '#5eff8a', particle: [94, 255, 138],
     verts: [[20, 0], [-11, -7], [-5, 0], [-11, 7]] },
+  { id: 'morada',    nombre: 'MORADA',   color: '#8a2be2',  fill: 'rgba(138,43,226,0.12)',
+    flame: '#c77dff', bullet: '#8a2be2', particle: [138, 43, 226],
+    radius: 24, verts: [[40, 0], [-24, -18], [-14, 0], [-24, 18]] },
 ];
 
 const SKIN_KEY = 'asteroids-skin';
@@ -93,6 +96,10 @@ class Bullet {
 const RADII  = [0, 16, 30, 50];   // por tamaño 1, 2, 3
 const SPEEDS = [0, 85, 55, 32];   // velocidad base por tamaño
 const POINTS = [0, 100, 50, 20];  // puntos por tamaño
+
+function puntosMult() {
+  return SKINS[currentSkin].id === 'morada' ? 2 : 1;
+}
 
 // ── Estrella fugaz ─────────────────────────────────────────────────────
 const STAR_SPAWN  = 12;          // s entre apariciones (rango +8 s)
@@ -261,7 +268,7 @@ class Ship {
     this.angle  = -Math.PI / 2;
     this.vx     = 0;
     this.vy     = 0;
-    this.radius = 12;
+    this.radius     = SKINS[currentSkin].radius ?? 12;
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -305,7 +312,7 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
-    const NOSE = 21;
+    const NOSE = SKINS[currentSkin].verts[0][0] + 1;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
     if (this.tripleShot > 0) {
@@ -581,7 +588,7 @@ function update(dt) {
       } else {
         ship.speedBoost = SPEED_BOOST;
       }
-      score += 50;
+      score += 50 * puntosMult();
       explode(p.x, p.y, 6);
     }
   }
@@ -594,7 +601,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        score += POINTS[a.size] * puntosMult();
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
       }
@@ -609,7 +616,7 @@ function update(dt) {
       if (!s.dead && !b.dead && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
-        score += STAR_POINTS;
+        score += STAR_POINTS * puntosMult();
         explode(s.x, s.y, 10);
       }
     }

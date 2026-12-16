@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: true
       - name: Run OpenCode
-        uses: dceoy/opencode-action@main
+        uses: dceoy/opencode-action@v1.1.0
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
