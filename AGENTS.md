@@ -8,7 +8,8 @@ Vanilla JS HTML5 Canvas Asteroids clone. Single-file game logic in `game.js`; `i
 - `npx serve .` → `http://localhost:3000`
 
 ## Constraints (verify before changing)
-- No `package.json`, no dependencies, no bundler, no build step, no tests, no lint, no CI.
+- No `package.json`, no dependencies, no bundler, no build step, no tests, no lint.
+- CI: solo GitHub Actions (`.github/workflows/opencode.yml` y `.github/workflows/issue-triage.yml`); no hay pipeline de build/test.
 - Do not add frameworks or build tools — keep it dependency-free vanilla JS.
 - Canvas is fixed 800×600 (`W = 800`, `H = 600` in `game.js`).
 - World is toroidal: objects wrap across screen edges (`wrap()`).
@@ -21,3 +22,11 @@ Vanilla JS HTML5 Canvas Asteroids clone. Single-file game logic in `game.js`; `i
 - `game.js` contains everything: input handling, `Bullet`, `Asteroid`, `Ship`, `Particle`, game state, `update()`, `draw()`, `loop()`.
 - Globals: `ship`, `bullets`, `asteroids`, `particles`, `score`, `lives`, `level`, `state`.
 - Constants live at the top of `game.js`: `RADII`, `SPEEDS`, `POINTS` (by asteroid size 1–3).
+- `.github/workflows/issue-triage.yml` → al abrir un issue (o `workflow_dispatch` con `issue_number`), OpenCode analiza el issue y `.github/scripts/issue-triage.js` aplica etiquetas y un bloque de revisión al body.
+
+## Issue triage
+- Workflow: `.github/workflows/issue-triage.yml` (`issues.opened` y `workflow_dispatch`).
+- OpenCode lee `.triage/issue.json` y escribe `.triage/result.json` (tipo, áreas, motivos, entorno y archivos).
+- `.github/scripts/issue-triage.js` valida ese JSON contra listas blancas, crea/aplica etiquetas y añade el bloque `<!-- issue-triage:start -->` … `<!-- issue-triage:end -->` al body sin modificar el texto original.
+- Etiquetas: `bug`, `enhancement`, `documentation`, `question`, `needs-triage`, `gameplay`, `skins`, `power-ups`, `ui`, `scoring`.
+- Si la IA falla, se aplica `needs-triage` y un bloque de respaldo.
