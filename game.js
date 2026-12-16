@@ -43,6 +43,10 @@ const SKINS = [
   { id: 'espectral', nombre: 'ESPECTRAL', color: '#5eff8a',  fill: 'rgba(94,255,138,0.10)',
     flame: '#b6ff5e', bullet: '#5eff8a', particle: [94, 255, 138],
     verts: [[20, 0], [-11, -7], [-5, 0], [-11, 7]] },
+  { id: 'gigante',   nombre: 'GIGANTE',   color: '#c084fc',  fill: 'rgba(192,132,252,0.12)',
+    flame: '#a855f7', bullet: '#c084fc', particle: [192, 132, 252],
+    radius: 24, mult: 2,
+    verts: [[40, 0], [-24, -18], [-14, 0], [-24, 18]] },
 ];
 
 const SKIN_KEY = 'asteroids-skin';
@@ -261,7 +265,7 @@ class Ship {
     this.angle  = -Math.PI / 2;
     this.vx     = 0;
     this.vy     = 0;
-    this.radius = 12;
+    this.radius = SKINS[currentSkin].radius || 12;
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -305,7 +309,8 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
-    const NOSE = 21;
+    const skin = SKINS[currentSkin];
+    const NOSE = skin.nose != null ? skin.nose : skin.verts[0][0];
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
     if (this.tripleShot > 0) {
@@ -538,6 +543,8 @@ function update(dt) {
     return;
   }
 
+  const MULT = SKINS[currentSkin].mult || 1;
+
   // Disparar
   if (pressed('Space')) {
     bullets.push(...ship.tryShoot());
@@ -581,7 +588,7 @@ function update(dt) {
       } else {
         ship.speedBoost = SPEED_BOOST;
       }
-      score += 50;
+      score += 50 * MULT;
       explode(p.x, p.y, 6);
     }
   }
@@ -594,7 +601,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        score += POINTS[a.size] * MULT;
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
       }
@@ -609,7 +616,7 @@ function update(dt) {
       if (!s.dead && !b.dead && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
-        score += STAR_POINTS;
+        score += STAR_POINTS * MULT;
         explode(s.x, s.y, 10);
       }
     }
